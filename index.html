@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>クラフト素材計算機</title>
+<style>
+:root{color-scheme:light dark;--bg:#eef1f4;--card:#fff;--ink:#17222d;--line:#cbd4dd;--acc:#2c6aa8;--ok:#d5ebc9}
+@media(prefers-color-scheme:dark){:root{--bg:#121920;--card:#1b252f;--ink:#e6edf3;--line:#34424f;--acc:#7fb4e8;--ok:#2b4a26}}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,sans-serif}
+main{max-width:640px;margin:auto;padding:12px}
+h1{font-size:1.3rem}h2,summary{font-size:1.05rem;font-weight:700;margin:16px 0 8px}
+.box{background:var(--card);border:2px solid var(--acc);border-radius:8px;padding:4px 12px}
+.row{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)}
+.row small{display:block;opacity:.75}
+.tag{background:var(--ok);border-radius:4px;padding:0 6px;display:inline-block}
+input{width:4.5em;font-size:16px;padding:6px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:6px}
+b.big{font-size:1.4rem}
+button{margin:16px 0;padding:10px 16px;font-size:1rem}
+</style></head><body><main>
+<h1>🔧 クラフト素材計算機</h1>
+<div class="box">
+<div class="row"><span>Hortensiaメンバー価格の合計</span><b class="big" id="m">¥0</b></div>
+<div class="row"><span>武器屋で買うべきの価格合計</span><b class="big" id="s">¥0</b></div>
+</div>
+<h2>必要素材の合計</h2><div id="mats">作りたい数を入力してください</div>
+<div id="list"></div>
+<button id="reset">全てリセット</button>
+<p><small>素材は表の「最コスパ」レシピ基準です（弾は50発で1）。「現金」は素材として集計します。画像から書き起こしたため、数値は元表と照合してください。</small></p>
+</main>
+<script>
+// [名称, メンバー価格(0=武器屋で買うべき, -1=作成不可), 素材原価, 素材]
+const D={
+"弾":[["45ACP弾 ×50発",0,90000,"鉄60"],["9㎜弾 ×50発",0,93000,"銅62"],["5.56弾 ×50発",0,93000,"メタスク62"],["7.62弾 ×50発",70000,66000,"メタスク44"]],
+"アタッチメント":[["ヘビーバレル",0,243000,"鉄80 スチール82"],["グリップ",0,252000,"プラ84 鉄84"],["拡張ピストルマガジン",0,219000,"プラ80 鉄66"],["拡張SMGマガジン",120000,100000,"アルミ40"],["拡張ライフルマガジン",120000,105000,"アルミ42"],["マイクロスコープ",0,352000,"プラ88 ガラス88"],["スモールスコープ",0,251000,"鉄64 ガラス62"],["ミディアムスコープ",0,503000,"鉄132 ガラス122"],["サプレッサー",0,363000,"プラ90 ゴム66 鉄86"],["タクティカルサプレッサー",0,477000,"プラ84 ゴム60 鉄174"]],
+"装備と防具":[["サイバーアクアパルス",2000000,1700000,"ゴム120 ガラス140 プラ200 アルミ180 銅150 スチール130"],["アーマー(75%上限)",0,3560000,"布200 プラ400 紙40 現金80000 スチール400"],["ヘビーアーマー(100%上限)",0,870000,"アルミ180 メタスク150 ゴム130"]],
+"武器(ピストル)":[["ワルサー P99",0,1475000,"ガラス150 プラ300 鉄300 現金200000"],["ヘビーピストル",0,1475000,"ガラス150 銅300 メタスク300 現金200000"],["APピストル",0,1125000,"ガラス150 メタスク500"],["ZETA 19 CHR",0,1575000,"ガラス150 銅300 鉄500"],["VD SUPPRESSED GROCK",-1,0,"ガラス750 鉄600 アルミ400 銀インゴット300 金インゴット300 現金500000"]],
+"武器(SMG)":[["マイクロSMG",1500000,1367000,"ガラス150 ゴム200 アルミ200 現金192000"],["コンバットSMG MK2 GRAVEYARD",3500000,3081250,"ガラス350 アルミ300 スチール600 メタスク300 現金106250"],["アサルトSMG OMEX",4000000,3787500,"ガラス350 鉄500 銅600 メタスク300 現金812500"],["R99",2000000,1756250,"ガラス150 ゴム200 プラ300 鉄300 現金31250 メタスク100"],["UMP45",2000000,1637500,"ガラス150 スチール300 鉄200 現金62500 メタスク300"],["UZI",2000000,1912500,"ガラス150 ゴム200 プラ300 鉄300 現金37500 メタスク200"],["HFSMGV2",1500000,1275000,"ガラス150 ゴム200 銅200 メタスク200"],["IDW",3750000,3550000,"ガラス150 鉄300 銅100 アルミ300 スチール300 メタスク300 プラ300 現金475000"]],
+"武器(AR)":[["アサルトライフル MK2(バレルあり)",2000000,1750000,"ガラス150 メタスク300 銅300 鉄300 現金25000"],["ブルパップライフル(バレルなし)",2000000,1725000,"ガラス150 銅300 スチール300 メタスク300"],["ブルパップライフル MK2(バレルあり)",3500000,3205000,"ガラス150 ゴム400 銅500 アルミ200 現金80000 スチール300 メタスク300"],["カービンライフル(バレルなし)",3000000,2695000,"ガラス150 銅300 アルミ300 現金220000 鉄300 メタスク300"],["カービンライフル MK2(バレルあり)",2000000,1945000,"ガラス150 銅300 現金500000 鉄300 メタスク300"],["スペシャルカービンライフル MK2(バレルあり)",1500000,1075000,"ガラス150 現金250000 メタスク300"],["スペシャルカービン MK2 OMEX(バレルあり)",4500000,4412500,"ガラス650 鉄500 銅600 現金687500 メタスク300"],["SFAK(バレルなし)",2500000,2475000,"ガラス150 鉄100 銅100 アルミ100 スチール100 メタスク500 プラ100 現金500000"],["G36(バレルなし)",2500000,2170000,"ガラス150 スチール30 鉄200 現金1000000 メタスク300"],["FAMASU1(バレルなし)",3000000,2925000,"ガラス150 プラ300 銅200 アルミ200 現金250000 スチール400 メタスク300"],["AK47(バレルなし)",3500000,3387500,"ガラス150 ゴム300 銅300 鉄400 現金1062500 メタスク300"],["AK47S(バレルなし)",2500000,2262500,"ガラス150 銅300 鉄200 現金687500 メタスク300"],["AK4K(バレルなし)",2500000,2237500,"ガラス150 銅300 鉄100 現金812500 メタスク300"],["AKBG(バレルなし)",2500000,2450000,"ガラス150 ゴム300 プラ300 現金275000 鉄300 メタスク300"],["AK47 レッドクロミウム(バレルなし)",2500000,2475000,"ガラス150 銅200 アルミ300 現金750000 メタスク200"],["M4 タクティカルレッド(バレルなし)",2500000,2281250,"ガラス150 スチール400 アルミ300 現金106250 メタスク300"],["Galil AR(バレルなし)",2500000,2187500,"ガラス150 アルミ300 現金162500 スチール300 メタスク300"],["SUNDA(バレルなし)",3500000,3425000,"ガラス150 鉄500 銅500 プラ100 スチール100 メタスク500 現金500000"],["FAR(バレルなし)",3000000,2507500,"ガラス150 スチール300 アルミ300 現金437500 鉄30 メタスク300"]]};
+const $=i=>document.getElementById(i),yen=n=>"¥"+n.toLocaleString("ja-JP"),items=[];
+for(const [cat,a] of Object.entries(D)){
+ const d=document.createElement("details");d.innerHTML=`<summary>${cat}</summary>`;
+ for(const [n,p,c,m] of a){
+  const r=document.createElement("label");r.className="row";
+  const t=p>0?yen(p):p<0?"インゴット入手不可・作成不可":`武器屋で買うべき（${yen(c)}）`;
+  r.innerHTML=`<span>${n}<small class="${p>0?"tag":""}">${t}</small></span><input type="number" min="0" inputmode="numeric" placeholder="0" aria-label="${n}の数">`;
+  const q=r.querySelector("input");if(p<0)q.disabled=true;
+  items.push({p,c,m,q});d.append(r);
+ }
+ $("list").append(d);
+}
+function calc(){
+ let mem=0,shop=0;const sum={};
+ for(const {p,c,m,q} of items){
+  const k=Math.max(0,Math.floor(+q.value||0));if(!k)continue;
+  if(p>0)mem+=p*k;else shop+=c*k;
+  for(const s of m.split(" ")){const [,name,v]=s.match(/(\D+)(\d+)/);sum[name]=(sum[name]||0)+v*k}
+ }
+ $("m").textContent=yen(mem);$("s").textContent=yen(shop);
+ $("mats").innerHTML=Object.entries(sum).map(([n,v])=>`<div class="row"><span>${n}</span><b>${v.toLocaleString()}</b></div>`).join("")||"作りたい数を入力してください";
+}
+$("list").addEventListener("input",calc);
+$("reset").onclick=()=>{items.forEach(i=>i.q.value="");calc()};
+</script></body></html>
